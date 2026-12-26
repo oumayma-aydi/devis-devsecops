@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+.pytest_cache/
+.venv/
+
+# Secrets : jamais dans Git
+.env
+*.pem
+*.key
+
+# Rapports générés par les scanners
+reports/
