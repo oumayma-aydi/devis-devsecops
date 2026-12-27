@@ -52,3 +52,12 @@ def test_majoration_jeune_conducteur(age, prime_attendue):
 def test_entree_invalide_refusee(champ, valeur):
     reponse = client.post("/devis", json=DEMANDE_VALIDE | {champ: valeur})
     assert reponse.status_code == 422
+
+
+
+
+def test_formule_tiers_plus():
+    reponse = client.post("/devis", json=DEMANDE_VALIDE | {"formule": "tiers_plus"})
+    assert reponse.status_code == 200
+    # 50 000 x 3 % = 1 500
+    assert reponse.json()["prime_annuelle"] == 1500.0

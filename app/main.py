@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 app = FastAPI(title="API Devis", version="0.1.0")
 
 # Tarifs fictifs : prime annuelle = valeur du véhicule x taux de la formule.
-TAUX = {"tiers": 0.02, "tous_risques": 0.05}
+TAUX = {"tiers": 0.02, "tiers_plus": 0.03, "tous_risques": 0.05}
 
 # Un conducteur de moins de 25 ans paie 50 % de plus.
 AGE_JEUNE_CONDUCTEUR = 25
@@ -23,7 +23,7 @@ class DemandeDevis(BaseModel):
 
     age_conducteur: int = Field(ge=18, le=99)
     valeur_vehicule: int = Field(gt=0, le=500_000)
-    formule: Literal["tiers", "tous_risques"]
+    formule: Literal["tiers", "tiers_plus", "tous_risques"]
 
 
 class Devis(BaseModel):
