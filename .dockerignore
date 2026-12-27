@@ -1,0 +1,7 @@
+# On ignore tout, puis on autorise seulement le nécessaire.
+*
+!requirements.txt
+!app/
+# Les dernières lignes gagnent : ceci reste exclu, même dans app/.
+**/__pycache__/
+**/.env

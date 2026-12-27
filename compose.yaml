@@ -1,0 +1,12 @@
+services:
+  api:
+    build: .
+    image: devis-api:local
+    ports:
+      # 127.0.0.1 : accessible depuis ce poste seulement.
+      - "127.0.0.1:8000:8000"
+    # Durcissement à l'exécution.
+    read_only: true          # système de fichiers en lecture seule
+    cap_drop: [ALL]          # aucune capability Linux
+    security_opt:
+      - no-new-privileges:true   # impossible de gagner des droits
