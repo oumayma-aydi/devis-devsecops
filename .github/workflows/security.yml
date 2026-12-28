@@ -1,0 +1,77 @@
+name: Pipeline de sécurité
+
+# Quand ? À chaque push (toutes les branches) et à chaque pull request.
+on:
+  push:
+  pull_request:
+
+# Aucun droit par défaut. Chaque job demande ensuite le strict nécessaire.
+permissions: {}
+
+env:
+  # Image épinglée par digest : le contenu ne peut pas changer sans nous.
+  PYTHON_IMAGE: python:3.14.11-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0
+
+jobs:
+  tests:
+    name: Tests Python
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read # lire le code, rien de plus
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # ne pas laisser le jeton GitHub sur le disque
+
+      - name: Lancer pytest
+        run: |
+          docker run --rm -v "$PWD":/work -w /work "$PYTHON_IMAGE" \
+            sh -c "pip install -r requirements-dev.txt && python -m pytest -v"
+
+  secrets:
+    name: Secrets (Gitleaks) - bloquant
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Récupérer le code et TOUT l'historique
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # 0 = tous les commits, pas seulement le dernier
+          persist-credentials: false
+
+      - name: Chercher des secrets
+        run: ./scripts/gitleaks.sh
+
+      - name: Conserver le rapport
+        if: always() # même si un secret a été trouvé
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rapport-gitleaks
+          path: reports/
+          if-no-files-found: error
+
+  image:
+    name: Image Docker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Construire l'image (une seule fois)
+        run: docker compose build
+
+      - name: Démarrer l'image et attendre "healthy"
+        # --no-build : on teste l'image déjà construite, sans la refaire.
+        run: |
+          docker compose up --detach --no-build --wait --wait-timeout 60
+          docker compose exec -T api id
+          docker compose down
