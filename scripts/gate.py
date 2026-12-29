@@ -107,12 +107,21 @@ def ecrire_resume(controles, trivy, grype):
         "| Sévérité | Trivy, avec correctif | Trivy, sans correctif | Grype |",
         "|---|---|---|---|",
     ]
+    
+    # "?" si le rapport manque : zéro voudrait dire "rien trouvé", ce serait faux.
+    trivy_ok = analyse_complete(trivy)
+    grype_ok = isinstance(grype, dict)
     for s in SEVERITES:
-        lignes.append(f"| {s} | {avec[s]} | {sans[s]} | {avis[s]} |")
+        t_avec = avec[s] if trivy_ok else "?"
+        t_sans = sans[s] if trivy_ok else "?"
+        g = avis[s] if grype_ok else "?"
+        lignes.append(f"| {s} | {t_avec} | {t_sans} | {g} |")
 
     lignes += ["", "## Vulnérabilités critiques (Trivy)", ""]
     critiques = [v for v in vulns if v["Severity"] == "CRITICAL"]
-    if not critiques:
+    if not trivy_ok:
+        lignes.append("Inconnu : le rapport Trivy est absent ou incomplet.")
+    elif not critiques:
         lignes.append("Aucune.")
     for v in critiques:
         correctif = v.get("FixedVersion") or "aucun correctif, à surveiller"
