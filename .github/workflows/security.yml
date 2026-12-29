@@ -86,3 +86,44 @@ jobs:
           name: rapports-image
           path: reports/
           if-no-files-found: error
+
+  porte:
+    name: Porte de sécurité
+    needs: [tests, secrets, image] # attend les 3 autres jobs
+    if: ${{ !cancelled() }} # tourne même si un job a échoué
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Récupérer tous les rapports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: rapport*
+          path: reports/
+          merge-multiple: true # tout dans un seul dossier
+
+      - name: Appliquer les règles
+        run: python3 scripts/gate.py
+
+      - name: Calculer les empreintes SHA-256 et publier le résumé
+        if: ${{ !cancelled() }}
+        run: |
+          cd reports
+          sha256sum -- *.* | tee SHA256SUMS
+          cat resume.md >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Empreinte de SHA256SUMS : \`$(sha256sum < SHA256SUMS | cut -d' ' -f1)\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Conserver le dossier de preuves
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preuves-audit
+          path: reports/
+          if-no-files-found: error

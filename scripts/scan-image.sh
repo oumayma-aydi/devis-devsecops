@@ -11,9 +11,13 @@ SYFT="anchore/syft:v1.58.0@sha256:1be4f32a53fdf0e20751603b88a26853044648089a017c
 GRYPE="anchore/grype:v0.124.0@sha256:4a04a5aa499cf7b31034a7a64adc098d642ab35b76535db878503dfacf8e9a77"
 
 mkdir -p reports
+# Ne jamais relire les rapports d'une ancienne analyse.
+rm -f reports/trivy.json reports/sbom.cdx.json reports/grype.json
 
 # On exporte l'image dans un fichier temporaire, supprimé à la fin.
 # Les outils lisent ce fichier : pas besoin de leur donner accès à Docker.
+# /var/tmp est sur le disque. /tmp peut être en mémoire vive, donc trop petit
+# pour les bases de vulnérabilités de Trivy et de Grype.
 TMP="$(mktemp -d -p /var/tmp)"
 trap 'rm -rf "$TMP"' EXIT
 mkdir "$TMP/image" "$TMP/travail"

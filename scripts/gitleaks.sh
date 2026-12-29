@@ -7,6 +7,7 @@ set -euo pipefail
 IMAGE="zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f"
 LOG="reports/gitleaks.log"
 mkdir -p reports
+rm -f reports/gitleaks.json # ne jamais relire un ancien rapport
 
 # Historique incomplet (fetch-depth: 0 oublié) = analyse incomplète, donc on refuse.
 if [ "$(git rev-parse --is-shallow-repository)" != "false" ]; then
@@ -35,6 +36,7 @@ fi
 
 # Gitleaks peut renvoyer 0 alors que Git a échoué. On vérifie donc aussi ses logs.
 if [ "$code" -ne 0 ] || grep -qE "ERR|FTL|(^|[^0-9])0 commits scanned" "$LOG"; then
+  rm -f reports/gitleaks.json # ce rapport n'est pas fiable
   echo "PANNE : Gitleaks n'a pas pu faire son travail (code $code)."
   exit 1
 fi
