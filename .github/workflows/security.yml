@@ -1,9 +1,11 @@
 name: Pipeline de sécurité
 
-# Quand ? À chaque push (toutes les branches) et à chaque pull request.
+# Quand ? À chaque push, à chaque pull request, et chaque semaine.
 on:
   push:
   pull_request:
+  schedule:
+    - cron: "0 6 * * 1" # chaque lundi à 6 h UTC (7 h à Tunis), même sans changement de code
 
 # Aucun droit par défaut. Chaque job demande ensuite le strict nécessaire.
 permissions: {}
@@ -87,9 +89,32 @@ jobs:
           path: reports/
           if-no-files-found: error
 
+  code:
+    name: Analyse du code (informatif)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Lancer Semgrep et Hadolint
+        run: ./scripts/analyse-code.sh
+
+      - name: Conserver les rapports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rapport-code
+          path: reports/
+          if-no-files-found: warn # informatif : une panne ne doit pas bloquer
+
   porte:
     name: Porte de sécurité
-    needs: [tests, secrets, image] # attend les 3 autres jobs
+    needs: [tests, secrets, image, code] # attend les 4 autres jobs
     if: ${{ !cancelled() }} # tourne même si un job a échoué
     runs-on: ubuntu-24.04
     timeout-minutes: 5

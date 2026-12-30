@@ -80,7 +80,34 @@ def controler_grype(rapport):
     return "INFO", f"{len(rapport['matches'])} résultat(s)"
 
 
-def ecrire_resume(controles, trivy, grype):
+def lister_conseils(semgrep, hadolint):
+    """Une ligne par conseil : le fichier, la ligne, puis la règle."""
+    conseils = []
+    if isinstance(semgrep, dict):
+        for r in semgrep["results"]:
+            regle = r["check_id"].split(".")[-1]
+            conseils.append(f"- `{r['path']}` ligne {r['start']['line']} : {regle}")
+    if isinstance(hadolint, list):
+        for r in hadolint:
+            conseils.append(f"- `Dockerfile` ligne {r['line']} : {r['code']}, {r['message']}")
+    return conseils
+
+
+def controler_semgrep(rapport):
+    """Informatif : ne bloque jamais, même en panne."""
+    if not isinstance(rapport, dict):
+        return "INFO", "rapport absent (Semgrep en panne)"
+    return "INFO", f"{len(rapport['results'])} conseil(s)"
+
+
+def controler_hadolint(rapport):
+    """Informatif : ne bloque jamais, même en panne."""
+    if not isinstance(rapport, list):
+        return "INFO", "rapport absent (Hadolint en panne)"
+    return "INFO", f"{len(rapport)} conseil(s)"
+
+
+def ecrire_resume(controles, trivy, grype, conseils):
     """Fabrique le résumé en Markdown."""
     lignes = [
         "# Résumé de sécurité",
@@ -107,7 +134,6 @@ def ecrire_resume(controles, trivy, grype):
         "| Sévérité | Trivy, avec correctif | Trivy, sans correctif | Grype |",
         "|---|---|---|---|",
     ]
-    
     # "?" si le rapport manque : zéro voudrait dire "rien trouvé", ce serait faux.
     trivy_ok = analyse_complete(trivy)
     grype_ok = isinstance(grype, dict)
@@ -129,6 +155,9 @@ def ecrire_resume(controles, trivy, grype):
             f"- {v['VulnerabilityID']} : `{v['PkgName']}` "
             f"{v['InstalledVersion']} (correctif : {correctif})"
         )
+
+    if conseils:
+        lignes += ["", "## Conseils sur le code", ""] + conseils
     return "\n".join(lignes) + "\n"
 
 
@@ -137,15 +166,19 @@ def main():
     trivy = lire("trivy.json")
     sbom = lire("sbom.cdx.json")
     grype = lire("grype.json")
+    semgrep = lire("semgrep.json")
+    hadolint = lire("hadolint.json")
 
     controles = [
         ("Secrets (Gitleaks)", "Bloquant", controler_secrets(gitleaks)),
         ("Vulnérabilités de l'image (Trivy)", "Bloquant", controler_image(trivy)),
         ("Inventaire (Syft)", "Obligatoire", controler_sbom(sbom)),
         ("Second avis (Grype)", "Informatif", controler_grype(grype)),
+        ("Code (Semgrep)", "Informatif", controler_semgrep(semgrep)),
+        ("Dockerfile (Hadolint)", "Informatif", controler_hadolint(hadolint)),
     ]
 
-    resume = ecrire_resume(controles, trivy, grype)
+    resume = ecrire_resume(controles, trivy, grype, lister_conseils(semgrep, hadolint))
     print(resume)
     DOSSIER.mkdir(exist_ok=True)
     (DOSSIER / "resume.md").write_text(resume)
