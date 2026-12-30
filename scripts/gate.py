@@ -149,7 +149,7 @@ def decrire_exceptions(exceptions, aujourdhui):
     return lignes
 
 
-def lister_conseils(semgrep, hadolint):
+def lister_conseils(semgrep, hadolint, checkov):
     """Une ligne par conseil : le fichier, la ligne, puis la règle."""
     conseils = []
     if isinstance(semgrep, dict):
@@ -159,6 +159,9 @@ def lister_conseils(semgrep, hadolint):
     if isinstance(hadolint, list):
         for r in hadolint:
             conseils.append(f"- `Dockerfile` ligne {r['line']} : {r['code']}, {r['message']}")
+    if isinstance(checkov, dict) and "results" in checkov:
+        for r in checkov["results"]["failed_checks"]:
+            conseils.append(f"- `infra{r['file_path']}` : {r['check_id']}, {r['check_name']}")
     return conseils
 
 
@@ -174,6 +177,13 @@ def controler_hadolint(rapport):
     if not isinstance(rapport, list):
         return "INFO", "rapport absent (Hadolint en panne)"
     return "INFO", f"{len(rapport)} conseil(s)"
+
+
+def controler_checkov(rapport):
+    """Informatif : ne bloque jamais, même en panne."""
+    if not isinstance(rapport, dict) or "results" not in rapport:
+        return "INFO", "rapport absent (Checkov en panne)"
+    return "INFO", f"{len(rapport['results']['failed_checks'])} conseil(s)"
 
 
 def ecrire_resume(controles, trivy, grype, conseils, exceptions):
@@ -239,6 +249,7 @@ def main():
     grype = lire("grype.json")
     semgrep = lire("semgrep.json")
     hadolint = lire("hadolint.json")
+    checkov = lire("checkov.json")
     exceptions = lire_exceptions()
     aujourdhui = date.today()
 
@@ -251,13 +262,14 @@ def main():
         ("Second avis (Grype)", "Informatif", controler_grype(grype)),
         ("Code (Semgrep)", "Informatif", controler_semgrep(semgrep)),
         ("Dockerfile (Hadolint)", "Informatif", controler_hadolint(hadolint)),
+        ("Infrastructure (Checkov)", "Informatif", controler_checkov(checkov)),
     ]
 
     resume = ecrire_resume(
         controles,
         trivy,
         grype,
-        lister_conseils(semgrep, hadolint),
+        lister_conseils(semgrep, hadolint, checkov),
         decrire_exceptions(exceptions or [], aujourdhui),
     )
     print(resume)

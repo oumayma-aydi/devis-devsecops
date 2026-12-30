@@ -11,3 +11,8 @@ __pycache__/
 # Rapports générés par les scanners
 reports/
 image/
+
+# Terraform : l'état contient des identifiants du compte AWS
+.terraform/
+*.tfstate*
+*.tfvars
