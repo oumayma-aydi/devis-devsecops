@@ -152,3 +152,28 @@ jobs:
           name: preuves-audit
           path: reports/
           if-no-files-found: error
+
+  alerte:
+    name: Alerte (issue GitHub)
+    needs: [tests, secrets, image, code, porte]
+    # Seulement si un job a échoué, et seulement sur main.
+    if: ${{ failure() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write # créer ou commenter une issue, rien de plus
+    steps:
+      - name: Créer l'issue, ou commenter celle qui est déjà ouverte
+        env:
+          GH_TOKEN: ${{ github.token }} # jeton temporaire, limité par "permissions"
+          TITRE: "Sécurité : le pipeline est bloqué sur main"
+          LIEN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          MESSAGE="Le pipeline a échoué sur le commit $GITHUB_SHA. Résumé et preuves : $LIEN"
+          NUMERO="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 \
+            --json number,title --jq 'map(select(.title == env.TITRE)) | .[0].number // empty')"
+          if [ -n "$NUMERO" ]; then
+            gh issue comment "$NUMERO" --repo "$GITHUB_REPOSITORY" --body "$MESSAGE"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITRE" --body "$MESSAGE"
+          fi

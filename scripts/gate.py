@@ -4,12 +4,15 @@ Deux règles bloquantes seulement :
   1. un secret détecté (Gitleaks) ;
   2. une vulnérabilité CRITICAL qui a un correctif (Trivy).
 Un rapport absent ou incomplet bloque aussi : pas de preuve = pas de passage.
+
+Une exception écrite dans exceptions.json peut lever la règle 2, jamais la règle 1.
 """
 
 import json
 import os
 import sys
 from collections import Counter
+from datetime import date, timedelta
 from pathlib import Path
 
 DOSSIER = Path("reports")
@@ -17,6 +20,10 @@ SEVERITES = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "NEGLIGIBLE", "UNKNOWN"]
 
 # La règle n°2 tient dans cette ligne. Pour bloquer aussi les HIGH, ajouter "HIGH".
 SEVERITES_BLOQUANTES = ["CRITICAL"]
+
+FICHIER_EXCEPTIONS = Path("exceptions.json")
+CHAMPS_EXCEPTION = ["cve", "paquet", "justification", "responsable", "expiration"]
+DUREE_MAX = timedelta(days=90)
 
 
 def lire(nom):
@@ -57,13 +64,61 @@ def est_bloquante(vuln):
     return vuln["Severity"] in SEVERITES_BLOQUANTES and bool(vuln.get("FixedVersion"))
 
 
-def controler_image(rapport):
+def probleme_exception(exception, aujourdhui):
+    """Renvoie la raison du refus, ou None si l'exception est valable."""
+    for champ in CHAMPS_EXCEPTION:
+        if not exception.get(champ):
+            return f"champ manquant : {champ}"
+    try:
+        fin = date.fromisoformat(exception["expiration"])
+    except (TypeError, ValueError):
+        return "date illisible (format attendu : AAAA-MM-JJ)"
+    if fin < aujourdhui:
+        return "expirée"
+    if fin > aujourdhui + DUREE_MAX:
+        return f"trop longue (maximum {DUREE_MAX.days} jours)"
+    return None
+
+
+def est_acceptee(vuln, exceptions, aujourdhui):
+    """Vrai si une exception valable vise cette CVE dans ce paquet."""
+    return any(
+        e.get("cve") == vuln["VulnerabilityID"]
+        and e.get("paquet") == vuln["PkgName"]
+        and probleme_exception(e, aujourdhui) is None
+        for e in exceptions
+    )
+
+
+def lire_exceptions():
+    """Renvoie la liste des exceptions, ou None si le fichier est absent ou illisible."""
+    try:
+        contenu = json.loads(FICHIER_EXCEPTIONS.read_text())
+    except (OSError, ValueError):
+        return None
+    if isinstance(contenu, list) and all(isinstance(e, dict) for e in contenu):
+        return contenu
+    return None
+
+
+def controler_exceptions(exceptions, aujourdhui):
+    if exceptions is None:
+        return "PANNE", "exceptions.json absent ou illisible"
+    refusees = [e for e in exceptions if probleme_exception(e, aujourdhui)]
+    return "INFO", f"{len(exceptions) - len(refusees)} valable(s), {len(refusees)} refusée(s)"
+
+
+def controler_image(rapport, exceptions, aujourdhui):
     if not analyse_complete(rapport):
         return "PANNE", "rapport absent ou analyse incomplète"
-    bloquantes = [v for v in lister_vulnerabilites(rapport) if est_bloquante(v)]
+    bloquantes = [
+        v
+        for v in lister_vulnerabilites(rapport)
+        if est_bloquante(v) and not est_acceptee(v, exceptions, aujourdhui)
+    ]
     if bloquantes:
         return "BLOQUÉ", f"{len(bloquantes)} vulnérabilité(s) bloquante(s) avec correctif"
-    return "OK", "aucune critique avec correctif"
+    return "OK", "aucune vulnérabilité bloquante"
 
 
 def controler_sbom(rapport):
@@ -78,6 +133,20 @@ def controler_grype(rapport):
     if not isinstance(rapport, dict):
         return "INFO", "rapport absent (Grype en panne)"
     return "INFO", f"{len(rapport['matches'])} résultat(s)"
+
+
+def decrire_exceptions(exceptions, aujourdhui):
+    """Une ligne par exception : elles restent visibles, même refusées."""
+    lignes = []
+    for e in exceptions:
+        probleme = probleme_exception(e, aujourdhui)
+        etat = f"REFUSÉE, {probleme}" if probleme else f"valable jusqu'au {e['expiration']}"
+        lignes.append(
+            f"- {e.get('cve', '?')} (`{e.get('paquet', '?')}`) : **{etat}**. "
+            f"Responsable : {e.get('responsable', '?')}. "
+            f"Raison : {e.get('justification', '?')}"
+        )
+    return lignes
 
 
 def lister_conseils(semgrep, hadolint):
@@ -107,7 +176,7 @@ def controler_hadolint(rapport):
     return "INFO", f"{len(rapport)} conseil(s)"
 
 
-def ecrire_resume(controles, trivy, grype, conseils):
+def ecrire_resume(controles, trivy, grype, conseils, exceptions):
     """Fabrique le résumé en Markdown."""
     lignes = [
         "# Résumé de sécurité",
@@ -156,6 +225,8 @@ def ecrire_resume(controles, trivy, grype, conseils):
             f"{v['InstalledVersion']} (correctif : {correctif})"
         )
 
+    if exceptions:
+        lignes += ["", "## Exceptions", ""] + exceptions
     if conseils:
         lignes += ["", "## Conseils sur le code", ""] + conseils
     return "\n".join(lignes) + "\n"
@@ -168,17 +239,27 @@ def main():
     grype = lire("grype.json")
     semgrep = lire("semgrep.json")
     hadolint = lire("hadolint.json")
+    exceptions = lire_exceptions()
+    aujourdhui = date.today()
 
     controles = [
         ("Secrets (Gitleaks)", "Bloquant", controler_secrets(gitleaks)),
-        ("Vulnérabilités de l'image (Trivy)", "Bloquant", controler_image(trivy)),
+        ("Vulnérabilités de l'image (Trivy)", "Bloquant",
+         controler_image(trivy, exceptions or [], aujourdhui)),
+        ("Exceptions", "Encadré", controler_exceptions(exceptions, aujourdhui)),
         ("Inventaire (Syft)", "Obligatoire", controler_sbom(sbom)),
         ("Second avis (Grype)", "Informatif", controler_grype(grype)),
         ("Code (Semgrep)", "Informatif", controler_semgrep(semgrep)),
         ("Dockerfile (Hadolint)", "Informatif", controler_hadolint(hadolint)),
     ]
 
-    resume = ecrire_resume(controles, trivy, grype, lister_conseils(semgrep, hadolint))
+    resume = ecrire_resume(
+        controles,
+        trivy,
+        grype,
+        lister_conseils(semgrep, hadolint),
+        decrire_exceptions(exceptions or [], aujourdhui),
+    )
     print(resume)
     DOSSIER.mkdir(exist_ok=True)
     (DOSSIER / "resume.md").write_text(resume)
