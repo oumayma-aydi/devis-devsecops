@@ -157,7 +157,7 @@ jobs:
     name: Alerte (issue GitHub)
     needs: [tests, secrets, image, code, porte]
     # Seulement si un job a échoué, et seulement sur main.
-    if: ${{ failure() && github.ref == 'refs/heads/main' }}
+    if: ${{ failure() && github.ref == 'refs/heads/test/alerte' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
