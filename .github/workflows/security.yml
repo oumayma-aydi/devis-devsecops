@@ -89,6 +89,14 @@ jobs:
           path: reports/
           if-no-files-found: error
 
+      - name: Conserver l'image analysée
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-docker
+          path: image/image.tar
+          if-no-files-found: error
+          retention-days: 1 # sert seulement à la passer au job "publier"
+
   code:
     name: Analyse du code (informatif)
     runs-on: ubuntu-24.04
@@ -153,9 +161,70 @@ jobs:
           path: reports/
           if-no-files-found: error
 
+  publier:
+    name: Publier et signer l'image
+    # Tout doit être vert : une image refusée n'est jamais publiée.
+    needs: [tests, secrets, image, code, porte]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      packages: write # envoyer l'image dans GHCR
+      id-token: write # prouver à Cosign qui nous sommes (OIDC), sans clé
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - name: Récupérer l'image analysée
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-docker
+          path: image/
+
+      - name: Récupérer son empreinte
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rapports-image
+          path: reports/
+
+      - name: Vérifier que c'est exactement l'image analysée
+        run: sha256sum -c reports/image.sha256
+
+      - name: Envoyer l'image dans GHCR
+        id: envoi
+        env:
+          GH_TOKEN: ${{ github.token }} # jeton temporaire du job
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker load --input image/image.tar
+          docker tag devis-api:local "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:$GITHUB_SHA"
+          # On signe le digest (le contenu), pas le tag (une étiquette qui peut bouger).
+          REF="$(docker image inspect "$IMAGE:$GITHUB_SHA" \
+            --format '{{range .RepoDigests}}{{println .}}{{end}}' | grep "^$IMAGE@sha256:")"
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+
+      - name: Installer Cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Signer, puis vérifier la signature
+        env:
+          REF: ${{ steps.envoi.outputs.ref }}
+          IDENTITE: ${{ github.server_url }}/${{ github.workflow_ref }}
+        run: |
+          cosign sign --yes "$REF"
+          cosign verify "$REF" \
+            --certificate-identity "$IDENTITE" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+          {
+            echo "## Image publiée et signée"
+            echo ""
+            echo "- Image : \`$REF\`"
+            echo "- Signée par : \`$IDENTITE\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   alerte:
     name: Alerte (issue GitHub)
-    needs: [tests, secrets, image, code, porte]
+    needs: [tests, secrets, image, code, porte, publier]
     # Seulement si un job a échoué, et seulement sur main.
     if: ${{ failure() && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04

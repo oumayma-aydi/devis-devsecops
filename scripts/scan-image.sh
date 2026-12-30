@@ -14,19 +14,23 @@ mkdir -p reports
 # Ne jamais relire les rapports d'une ancienne analyse.
 rm -f reports/trivy.json reports/sbom.cdx.json reports/grype.json
 
-# On exporte l'image dans un fichier temporaire, supprimé à la fin.
-# Les outils lisent ce fichier : pas besoin de leur donner accès à Docker.
+# On exporte l'image dans image/image.tar. Les outils lisent ce fichier :
+# pas besoin de leur donner accès à Docker. C'est aussi ce fichier qui sera publié.
+mkdir -p image
+docker save "$IMAGE" --output image/image.tar
+sha256sum image/image.tar > reports/image.sha256 # la preuve de ce qui a été analysé
+
+# Dossier de travail temporaire, supprimé à la fin.
 # /var/tmp est sur le disque. /tmp peut être en mémoire vive, donc trop petit
 # pour les bases de vulnérabilités de Trivy et de Grype.
 TMP="$(mktemp -d -p /var/tmp)"
 trap 'rm -rf "$TMP"' EXIT
-mkdir "$TMP/image" "$TMP/travail"
-docker save "$IMAGE" --output "$TMP/image/image.tar"
+mkdir "$TMP/travail"
 
 # Options communes : notre utilisateur (pas root), image en lecture seule,
 # /tmp pour les fichiers de travail, /reports pour les résultats.
 OPTIONS=(--rm --user "$(id -u):$(id -g)" -e XDG_CACHE_HOME=/tmp
-  -v "$TMP/image":/scan:ro -v "$TMP/travail":/tmp -v "$PWD/reports":/reports)
+  -v "$PWD/image":/scan:ro -v "$TMP/travail":/tmp -v "$PWD/reports":/reports)
 
 echo "== Trivy : toutes les vulnérabilités, sans filtre =="
 docker run "${OPTIONS[@]}" "$TRIVY" image --input /scan/image.tar \
