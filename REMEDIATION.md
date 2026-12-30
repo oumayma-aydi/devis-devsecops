@@ -59,13 +59,13 @@ Une version vulnérable a été ajoutée volontairement sur la branche `demo/vul
 
 **Détection.** Trivy signale deux critiques. La porte bloque à cause de CVE-2024-33663, qui a un correctif.
 
-![Exécution n° 8 bloquée par la porte de sécurité](images/01-run-rouge.png)
+![Exécution n° 8 bloquée par la porte de sécurité](docs/images/01-run-rouge.png)
 
-![Résumé de sécurité avec une critique corrigeable](images/02-resume-bloque.png)
+![Résumé de sécurité avec une critique corrigeable](docs/images/02-resume-bloque.png)
 
 **La faille.** `python-jose` 3.3.0 accepte une clé **publique** comme secret de signature. Comme tout le monde peut connaître cette clé, un attaquant peut fabriquer un faux jeton. La [fiche publique](https://github.com/advisories/GHSA-6c5p-j8vq-pqhj) indique les versions touchées et la version corrigée.
 
-![Fiche GitHub Advisory de CVE-2024-33663](images/03-fiche-cve.png)
+![Fiche GitHub Advisory de CVE-2024-33663](docs/images/03-fiche-cve.png)
 
 **Comparaison des versions** (30 décembre 2026) :
 
@@ -80,15 +80,15 @@ Une version vulnérable a été ajoutée volontairement sur la branche `demo/vul
 
 Versions disponibles, avec `pip index versions` :
 
-![Liste des versions de python-jose](images/04-versions.png)
+![Liste des versions de python-jose](docs/images/04-versions.png)
 
 Dépendances de chaque version, avec `pip install --dry-run` : 3.4.0 installe `pyasn1` 0.4.8, et 3.5.0 installe `pyasn1` 0.6.5.
 
-![Dépendances installées avec 3.4.0 et 3.5.0](images/05-dependances.png)
+![Dépendances installées avec 3.4.0 et 3.5.0](docs/images/05-dependances.png)
 
 Failles connues, dépendances comprises, avec `pip-audit` :
 
-![Résultat de pip-audit pour 3.4.0 et 3.5.0](images/06-pip-audit.png)
+![Résultat de pip-audit pour 3.4.0 et 3.5.0](docs/images/06-pip-audit.png)
 
 | Paquet | Avec 3.4.0 | Avec 3.5.0 |
 |---|---|---|
@@ -114,7 +114,7 @@ L'API n'utilise pas `python-jose`. Ses 9 tests passent donc même avec la versio
 2. un jeton signé avec un mauvais secret est refusé ;
 3. une clé publique est refusée comme secret (c'est la faille : ce test échoue avec 3.3.0).
 
-![Tests lancés avec les versions 3.3.0, 3.4.0 et 3.5.0](images/07-tests.png)
+![Tests lancés avec les versions 3.3.0, 3.4.0 et 3.5.0](docs/images/07-tests.png)
 
 **Risque restant.** Avec 3.5.0, deux failles n'ont pas de correctif : CVE-2026-85394 (`python-jose`) et CVE-2024-23342 (`ecdsa`, une dépendance). Dans un vrai projet, je remplacerais cette bibliothèque.
 
@@ -125,7 +125,7 @@ L'API n'utilise pas `python-jose`. Ses 9 tests passent donc même avec la versio
 | [n° 8](https://github.com/oumayma-aydi/devis-devsecops/actions/runs/52596330903) | `36c2270` | 3.3.0 | **Bloquée** : 1 critique avec correctif |
 | [n° 9](https://github.com/oumayma-aydi/devis-devsecops/actions/runs/52797083831) | `7ee2392` | 3.5.0 | **Réussie** : 12 tests passés, aucune critique avec correctif |
 
-![Exécution n° 9 réussie après la mise à jour](images/08-run-vert.png)
+![Exécution n° 9 réussie après la mise à jour](docs/images/08-run-vert.png)
 
 ## 5. Vérifier avant de fermer l'alerte
 
