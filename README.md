@@ -2,7 +2,7 @@
 
 Une petite API de devis d'assurance automobile, avec une chaîne de livraison sécurisée de bout en bout. À chaque push et à chaque pull request, le pipeline cherche des secrets, analyse l'image Docker, produit un inventaire des composants (SBOM) et conserve des preuves d'audit. Sur `main`, il signe aussi l'image et archive les preuves hors de GitHub.
 
-🎥 **Vidéo de démonstration (moins de 5 minutes)** : LIEN_VIDEO
+🎥 **Vidéo de démonstration (moins de 5 minutes)** : https://drive.google.com/drive/folders/1cjs5GsR9cvRVo6WBy6giUKDlpoEykG_G?usp=sharing
 
 ## Le résultat en un coup d'œil
 
@@ -180,7 +180,7 @@ sha256sum -c SHA256SUMS
 
 - [Exécution n° 8, bloquée](https://github.com/oumayma-aydi/devis-devsecops/actions/runs/52596330903)
 - [Exécution n° 9, réussie](https://github.com/oumayma-aydi/devis-devsecops/actions/runs/52797083831)
-- Vidéo : LIEN_VIDEO
+- Vidéo : https://drive.google.com/drive/folders/1cjs5GsR9cvRVo6WBy6giUKDlpoEykG_G?usp=sharing
 
 ### Pourquoi `python-jose` 3.5.0 et pas 3.4.0 ?
 
