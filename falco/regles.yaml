@@ -1,0 +1,13 @@
+# Règle de Falco : ce qui est normal dans le conteneur de l'API, et rien d'autre.
+
+- rule: Programme inattendu dans l'API
+  desc: L'API lance seulement Python et Uvicorn. Tout autre programme est suspect.
+  # spawned_process : un programme vient de démarrer (macro fournie par Falco).
+  condition: >
+    spawned_process
+    and container.image.repository = devis-api
+    and not proc.name in (python, uvicorn)
+  # Falco ajoute tout seul le nom du conteneur et de l'image.
+  output: Programme inattendu dans l'API | commande=%proc.cmdline utilisateur=%user.uid
+  priority: WARNING
+  tags: [container, devis]

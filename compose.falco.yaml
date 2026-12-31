@@ -1,0 +1,15 @@
+# Falco surveille l'API pendant qu'elle tourne. Pour une démonstration sur ce poste.
+name: devis-falco
+services:
+  falco:
+    image: falcosecurity/falco:0.45.2@sha256:1562a643953f938e02f47319b5214d93a235f11f646d60e9b8a516fd5a64698e
+    # Il doit observer le noyau : il a donc des droits que l'API n'a pas.
+    cap_drop: [ALL]
+    cap_add: [SYS_ADMIN, SYS_RESOURCE, SYS_PTRACE] # le minimum indiqué par Falco avec Docker
+    network_mode: none # il écrit ses alertes dans ses logs, il n'a pas besoin d'Internet
+    environment:
+      HOST_ROOT: / # chercher docker.sock ici, pas dans /host
+    volumes:
+      # Pour connaître le nom et l'image de chaque conteneur.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./falco/regles.yaml:/etc/falco/rules.d/regles.yaml:ro
