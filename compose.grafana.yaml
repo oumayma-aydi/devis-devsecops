@@ -1,0 +1,35 @@
+# Le tableau de bord de conformité, sur ce poste seulement.
+name: devis-grafana
+services:
+  base:
+    image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    environment:
+      # Pas de mot de passe : la base n'est pas ouverte sur le poste (aucun "ports").
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - ./grafana/tables.sql:/docker-entrypoint-initdb.d/tables.sql:ro
+      - ./grafana/donnees:/donnees:ro
+    healthcheck:
+      # -h : pendant l'initialisation, la base ne répond pas encore sur le réseau.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      retries: 30
+
+  grafana:
+    image: grafana/grafana:13.3.4@sha256:c6919b5b2ffb5faddc76c9080460a7048ae24b88978458248756841e510121b5
+    depends_on:
+      base:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:3000" # accessible depuis ce poste seulement
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true" # lecture sans compte
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true" # personne ne peut se connecter en admin
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /tableaux/conformite.json
+    volumes:
+      - ./grafana/source.yaml:/etc/grafana/provisioning/datasources/source.yaml:ro
+      - ./grafana/tableaux.yaml:/etc/grafana/provisioning/dashboards/tableaux.yaml:ro
+      - ./grafana/conformite.json:/tableaux/conformite.json:ro

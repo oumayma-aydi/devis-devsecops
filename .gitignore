@@ -16,3 +16,7 @@ image/
 .terraform/
 *.tfstate*
 *.tfvars
+
+# Copie des preuves et données de Grafana
+audit/
+grafana/donnees/

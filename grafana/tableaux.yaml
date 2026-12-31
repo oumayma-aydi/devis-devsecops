@@ -1,0 +1,7 @@
+# Où Grafana trouve les tableaux de bord.
+apiVersion: 1
+providers:
+  - name: Conformité
+    type: file
+    options:
+      path: /tableaux

@@ -1,0 +1,11 @@
+# Où Grafana trouve les données.
+apiVersion: 1
+datasources:
+  - name: Preuves
+    uid: preuves
+    type: grafana-postgresql-datasource
+    url: base:5432
+    user: lecteur # lecture seule
+    jsonData:
+      database: postgres
+      sslmode: disable # réseau interne à Docker, sur ce poste
