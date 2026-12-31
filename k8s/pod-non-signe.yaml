@@ -1,0 +1,12 @@
+# TEST : une image connue, mais pas signée par mon pipeline. Doit être refusée.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: non-signe
+  namespace: devis
+spec:
+  securityContext:
+    runAsNonRoot: true
+  containers:
+    - name: test
+      image: nginxinc/nginx-unprivileged:latest

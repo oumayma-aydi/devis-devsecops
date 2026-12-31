@@ -1,0 +1,61 @@
+# Les règles de Kyverno : ce que le cluster accepte dans le namespace "devis".
+
+# Règle 1 : toute image doit être signée par MON pipeline, sur main.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: image-signee
+spec:
+  validationActions: [Deny] # refuser, pas seulement prévenir
+  evaluation:
+    background:
+      enabled: false # contrôler à l'entrée seulement
+  webhookConfiguration:
+    timeoutSeconds: 30 # vérifier une signature demande Internet
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: devis
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods, pods/ephemeralcontainers] # aussi les conteneurs de débogage
+  matchImageReferences:
+    - glob: "*" # toutes les images, pas seulement les miennes
+  attestors:
+    - name: pipeline
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subject: https://github.com/oumayma-aydi/devis-devsecops/.github/workflows/security.yml@refs/heads/main
+  validations:
+    - message: "Image refusée : elle n'est pas signée par le pipeline."
+      expression: >-
+        (images.containers + images.initContainers + images.ephemeralContainers)
+        .all(image, verifyImageSignatures(image, [attestors.pipeline]) > 0)
+---
+# Règle 2 : aucun conteneur ne tourne en root.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: pas-de-root
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: devis
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  validations:
+    - message: "Pod refusé : il doit déclarer runAsNonRoot: true."
+      expression: object.spec.?securityContext.?runAsNonRoot.orValue(false) == true
+    - message: "Pod refusé : un conteneur annule runAsNonRoot."
+      expression: >-
+        (object.spec.containers + object.spec.?initContainers.orValue([]))
+        .all(c, c.?securityContext.?runAsNonRoot.orValue(true) == true)

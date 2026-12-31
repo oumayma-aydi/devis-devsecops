@@ -1,0 +1,51 @@
+# L'API dans Kubernetes, avec le même durcissement que compose.yaml.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: devis
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devis-api
+  namespace: devis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: devis-api
+  template:
+    metadata:
+      labels:
+        app: devis-api
+    spec:
+      automountServiceAccountToken: false # l'API n'a pas besoin de parler à Kubernetes
+      securityContext:
+        runAsNonRoot: true # refuser de démarrer en root
+        seccompProfile:
+          type: RuntimeDefault # bloquer les appels système dangereux
+      containers:
+        - name: api
+          # Le digest de l'image signée (résumé du pipeline).
+          image: ghcr.io/oumayma-aydi/devis-devsecops@sha256:a2853416514d09a1f33e28ff189bbf1eccbdfe66b6e68839bbb00ec1bbb4550f
+          ports:
+            - containerPort: 8000
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          readinessProbe: # prêt à recevoir des requêtes ?
+            httpGet:
+              path: /health
+              port: 8000
+          livenessProbe: # toujours vivant ? sinon Kubernetes le redémarre
+            httpGet:
+              path: /health
+              port: 8000
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi

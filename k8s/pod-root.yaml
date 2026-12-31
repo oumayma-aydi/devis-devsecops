@@ -1,0 +1,10 @@
+# TEST : mon image signée, mais sans interdire root. Doit être refusé.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: root
+  namespace: devis
+spec:
+  containers:
+    - name: test
+      image: ghcr.io/oumayma-aydi/devis-devsecops@sha256:a2853416514d09a1f33e28ff189bbf1eccbdfe66b6e68839bbb00ec1bbb4550f
