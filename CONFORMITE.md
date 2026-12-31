@@ -17,7 +17,7 @@ flowchart LR
 |---|---|
 | [`scripts/historique.py`](scripts/historique.py) | Vérifie les preuves et écrit 3 tableaux CSV |
 | [`compose.grafana.yaml`](compose.grafana.yaml) | Lance PostgreSQL et Grafana |
-| [`grafana/tables.sql`](grafana/tables.sql) | Crée les tables et charge les CSV |
+| [`grafana/tables.sql`](grafana/tables.sql) | Crée les tables, charge les CSV, et relie chaque contrôle à ISO 27001 et DORA |
 | [`grafana/conformite.json`](grafana/conformite.json) | Décrit le tableau de bord |
 
 Le tableau de bord est dans le dépôt, comme le reste du code : il se recrée à l'identique avec une commande.
@@ -32,7 +32,7 @@ Le tableau de bord est dans le dépôt, comme le reste du code : il se recrée �
 | Exécutions archivées | Le nombre d'exécutions que je peux prouver |
 | Preuves intactes | 100 % : aucun fichier modifié depuis le pipeline |
 | Critiques avec correctif | La règle bloquante. Affiche `?` si le rapport Trivy manque |
-| Contrôles | Le résumé de la dernière exécution |
+| Contrôles | Le résumé de la dernière exécution, avec l'exigence ISO 27001 et DORA de chaque contrôle |
 | Vulnérabilités | Le nombre par sévérité, pour chaque exécution |
 | Historique | Un lien vers chaque exécution dans GitHub |
 
@@ -43,6 +43,8 @@ J'ai ajouté **un seul espace** à la fin d'un rapport, dans la copie sur mon po
 ![Ajout d'un espace dans un rapport, puis relance](docs/images/grafana-modifier-une-preuve.png)
 
 ![Tableau de bord : 75 % des preuves intactes, une ligne MODIFIÉ](docs/images/grafana-preuve-modifiee.png)
+
+(Capture faite avant l'ajout des colonnes ISO 27001 et DORA.)
 
 Le tableau passe à 75 %, et montre quelle exécution est touchée. La décision reste `ACCEPTÉ` : le pipeline avait bien accepté l'image, c'est la preuve qui a changé après.
 
@@ -92,6 +94,7 @@ Pour relire de nouvelles preuves, il faut effacer la base puis relancer : `docke
 
 ## 7. Limites
 
+- Les références ISO 27001 et DORA sont mon interprétation. Les points discutables sont dans le [README](README.md#correspondance-iso-27001-et-dora).
 - La copie depuis S3 est manuelle : le tableau montre l'état au moment de la copie.
 - Il montre seulement la branche `main`, acceptée ou bloquée. Les tests faits sur d'autres branches restent visibles dans GitHub Actions.
 - Quelqu'un qui remplace un rapport **et** `SHA256SUMS` ne serait pas vu par le script. C'est pour cela que l'empreinte de `SHA256SUMS` est aussi écrite dans le résumé de l'exécution GitHub.

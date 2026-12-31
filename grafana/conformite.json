@@ -289,7 +289,7 @@
       "id": 5,
       "type": "table",
       "title": "Contrôles de la dernière exécution",
-      "description": "Le tableau du résumé de sécurité.",
+      "description": "Le résumé de sécurité, avec l'exigence ISO 27001 et DORA de chaque contrôle.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "preuves"
@@ -297,7 +297,7 @@
       "gridPos": {
         "x": 0,
         "y": 4,
-        "w": 14,
+        "w": 15,
         "h": 10
       },
       "targets": [
@@ -310,7 +310,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT controle AS \"Contrôle\", regle AS \"Règle\", resultat AS \"Résultat\", detail AS \"Détail\" FROM controles WHERE execution = (SELECT execution FROM executions ORDER BY date DESC LIMIT 1)"
+          "rawSql": "SELECT controle AS \"Contrôle\", regle AS \"Règle\", resultat AS \"Résultat\", detail AS \"Détail\", iso AS \"ISO 27001\", dora AS \"DORA\" FROM controles LEFT JOIN referentiel USING (controle) WHERE execution = (SELECT execution FROM executions ORDER BY date DESC LIMIT 1)"
         }
       ],
       "fieldConfig": {
@@ -368,7 +368,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 110
+                "value": 100
               }
             ]
           },
@@ -380,7 +380,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 95
+                "value": 85
               }
             ]
           },
@@ -392,7 +392,31 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 270
+                "value": 255
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ISO 27001"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 115
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "DORA"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 125
               }
             ]
           }
@@ -413,9 +437,9 @@
         "uid": "preuves"
       },
       "gridPos": {
-        "x": 14,
+        "x": 15,
         "y": 4,
-        "w": 10,
+        "w": 9,
         "h": 10
       },
       "targets": [
